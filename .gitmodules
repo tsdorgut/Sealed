@@ -1,0 +1,3 @@
+[submodule "external/GoodbyeDPI"]
+	path = external/GoodbyeDPI
+	url = https://github.com/ValdikSS/GoodbyeDPI.git

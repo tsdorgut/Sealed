@@ -1,0 +1,110 @@
+name: Build GoodbyeDPI engine
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'external/GoodbyeDPI'
+      - '.github/workflows/build-goodbyedpi.yml'
+  workflow_dispatch:
+
+env:
+  WINDIVERT_URL: https://reqrypt.org/download/WinDivert-2.2.0-D.zip
+  WINDIVERT_NAME: WinDivert-2.2.0-D.zip
+  WINDIVERT_BASENAME: WinDivert-2.2.0-D
+  WINDIVERT_SHA256: 1d461cfdfa7ba88ebcfbb3603b71b703e9f72aba8aeff99a75ce293e6f89d2ba
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Declare submodule short commit variable
+        id: vars
+        run: |
+          echo "sha_short=$(git -C external/GoodbyeDPI rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64
+
+      - name: Download WinDivert from cache
+        id: windivert-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WINDIVERT_NAME }}
+          key: ${{ env.WINDIVERT_SHA256 }}
+
+      - name: Download WinDivert from the website
+        if: steps.windivert-cache.outputs.cache-hit != 'true'
+        run: |
+          wget "${{ env.WINDIVERT_URL }}"
+          echo "${{ env.WINDIVERT_SHA256 }}  ${{ env.WINDIVERT_NAME }}" | sha256sum -c
+
+      - name: Unpack WinDivert
+        run: unzip -o "${{ env.WINDIVERT_NAME }}"
+
+      - name: Compile x86_64
+        run: |
+          cd external/GoodbyeDPI/src
+          make clean
+          make CPREFIX=x86_64-w64-mingw32- BIT64=1 \
+            WINDIVERTHEADERS=../../../${{ env.WINDIVERT_BASENAME }}/include \
+            WINDIVERTLIBS=../../../${{ env.WINDIVERT_BASENAME }}/x64 -j4
+
+      - name: Stage x86_64 engine files
+        run: |
+          mkdir -p dist/x86_64
+          cp external/GoodbyeDPI/src/goodbyedpi.exe dist/x86_64/
+          cp ${{ env.WINDIVERT_BASENAME }}/x64/*.dll ${{ env.WINDIVERT_BASENAME }}/x64/*.sys dist/x86_64/
+
+      - name: Compile x86
+        run: |
+          cd external/GoodbyeDPI/src
+          make clean
+          make CPREFIX=i686-w64-mingw32- \
+            WINDIVERTHEADERS=../../../${{ env.WINDIVERT_BASENAME }}/include \
+            WINDIVERTLIBS=../../../${{ env.WINDIVERT_BASENAME }}/x86 -j4
+
+      - name: Stage x86 engine files
+        run: |
+          mkdir -p dist/x86
+          cp external/GoodbyeDPI/src/goodbyedpi.exe dist/x86/
+          cp ${{ env.WINDIVERT_BASENAME }}/x86/*.dll ${{ env.WINDIVERT_BASENAME }}/x86/*.sys dist/x86/
+
+      - name: Package engine zip
+        id: package
+        run: |
+          tag="engine-${{ steps.vars.outputs.sha_short }}"
+          # Fixed filename: CleanDPI's BinaryManager fetches this exact name
+          # off the *latest* GitHub release, regardless of which submodule
+          # commit produced it.
+          zip_name="goodbyedpi-engine.zip"
+          (cd dist && zip -r "../$zip_name" x86_64 x86)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "zip_name=$zip_name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goodbyedpi-engine-${{ steps.vars.outputs.sha_short }}
+          path: ${{ steps.package.outputs.zip_name }}
+
+      - name: Publish engine release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.package.outputs.tag }}"
+          zip_name="${{ steps.package.outputs.zip_name }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$zip_name" --clobber
+          else
+            gh release create "$tag" "$zip_name" \
+              --title "GoodbyeDPI engine ($tag)" \
+              --notes "goodbyedpi.exe cross-compiled from external/GoodbyeDPI @ ${{ steps.vars.outputs.sha_short }}, packaged with matching WinDivert ${{ env.WINDIVERT_BASENAME }} runtime files."
+          fi
