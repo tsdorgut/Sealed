@@ -7,8 +7,10 @@ namespace CleanDPI.Services;
 
 public class BinaryManager
 {
+    // Built by .github/workflows/build-goodbyedpi.yml from the vendored
+    // external/GoodbyeDPI submodule - not a third-party binary.
     private const string DownloadUrl =
-        "https://github.com/cagritaskn/GoodbyeDPI-Turkey/releases/download/release-0.2.3rc3-turkey/goodbyedpi-0.2.3rc3-turkey.zip";
+        "https://github.com/tsdorgut/CleanDPI/releases/latest/download/goodbyedpi-engine.zip";
 
     private static readonly string[] RequiredFiles =
     {

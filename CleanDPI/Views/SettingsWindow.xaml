@@ -435,10 +435,10 @@
                 <!-- Standard status footer if no notification -->
                 <Grid Visibility="{Binding ShowNotification, Converter={StaticResource InverseBoolToVis}}">
                     <TextBlock Style="{StaticResource TextCaption}" VerticalAlignment="Center">
-                        <Hyperlink NavigateUri="https://github.com/cagritaskn/GoodbyeDPI-Turkey"
+                        <Hyperlink NavigateUri="https://github.com/ValdikSS/GoodbyeDPI"
                                    RequestNavigate="Hyperlink_RequestNavigate"
                                    Foreground="{StaticResource TextMutedBrush}">
-                            cagritaskn/GoodbyeDPI-Turkey
+                            ValdikSS/GoodbyeDPI
                         </Hyperlink>
                     </TextBlock>
                     <TextBlock Text="CleanDPI v1.0.0" Style="{StaticResource TextCaption}"
