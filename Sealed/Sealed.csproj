@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\tray_icon.ico" />
+    <Resource Include="Assets\app_icon.png" />
   </ItemGroup>
 
 </Project>

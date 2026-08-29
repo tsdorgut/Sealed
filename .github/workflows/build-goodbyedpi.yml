@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - 'external/GoodbyeDPI'
+      - 'native/**'
       - '.github/workflows/build-goodbyedpi.yml'
   workflow_dispatch:
 
@@ -30,6 +31,12 @@ jobs:
         run: |
           echo "sha_short=$(git -C external/GoodbyeDPI rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: Apply Sealed's in-process-DLL patch to GoodbyeDPI
+        run: |
+          patch="native/patches/goodbyedpi-0.2.3rc3-sealed-dll.patch"
+          git -C external/GoodbyeDPI apply --check "../../$patch"
+          git -C external/GoodbyeDPI apply "../../$patch"
+
       - name: Install MinGW-w64
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64
 
@@ -49,33 +56,26 @@ jobs:
       - name: Unpack WinDivert
         run: unzip -o "${{ env.WINDIVERT_NAME }}"
 
-      - name: Compile x86_64
+      - name: Compile goodbyedpi.dll (x86_64)
         run: |
           cd external/GoodbyeDPI/src
           make clean
-          make CPREFIX=x86_64-w64-mingw32- BIT64=1 \
+          make dll CPREFIX=x86_64-w64-mingw32- BIT64=1 \
             WINDIVERTHEADERS=../../../${{ env.WINDIVERT_BASENAME }}/include \
             WINDIVERTLIBS=../../../${{ env.WINDIVERT_BASENAME }}/x64 -j4
+
+      - name: Compile Sealed.EngineService.exe (x86_64)
+        run: |
+          cd native/service-host
+          make clean
+          make CPREFIX=x86_64-w64-mingw32- BIT64=1 -j4
 
       - name: Stage x86_64 engine files
         run: |
           mkdir -p dist/x86_64
-          cp external/GoodbyeDPI/src/goodbyedpi.exe dist/x86_64/
+          cp external/GoodbyeDPI/src/goodbyedpi.dll dist/x86_64/
+          cp native/service-host/Sealed.EngineService.exe dist/x86_64/
           cp ${{ env.WINDIVERT_BASENAME }}/x64/*.dll ${{ env.WINDIVERT_BASENAME }}/x64/*.sys dist/x86_64/
-
-      - name: Compile x86
-        run: |
-          cd external/GoodbyeDPI/src
-          make clean
-          make CPREFIX=i686-w64-mingw32- \
-            WINDIVERTHEADERS=../../../${{ env.WINDIVERT_BASENAME }}/include \
-            WINDIVERTLIBS=../../../${{ env.WINDIVERT_BASENAME }}/x86 -j4
-
-      - name: Stage x86 engine files
-        run: |
-          mkdir -p dist/x86
-          cp external/GoodbyeDPI/src/goodbyedpi.exe dist/x86/
-          cp ${{ env.WINDIVERT_BASENAME }}/x86/*.dll ${{ env.WINDIVERT_BASENAME }}/x86/*.sys dist/x86/
 
       - name: Package engine zip
         id: package
@@ -85,7 +85,7 @@ jobs:
           # off the *latest* GitHub release, regardless of which submodule
           # commit produced it.
           zip_name="goodbyedpi-engine.zip"
-          (cd dist && zip -r "../$zip_name" x86_64 x86)
+          (cd dist && zip -r "../$zip_name" x86_64)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "zip_name=$zip_name" >> "$GITHUB_OUTPUT"
 
@@ -106,5 +106,5 @@ jobs:
           else
             gh release create "$tag" "$zip_name" \
               --title "GoodbyeDPI engine ($tag)" \
-              --notes "goodbyedpi.exe cross-compiled from external/GoodbyeDPI @ ${{ steps.vars.outputs.sha_short }}, packaged with matching WinDivert ${{ env.WINDIVERT_BASENAME }} runtime files."
+              --notes "goodbyedpi.dll cross-compiled from external/GoodbyeDPI @ ${{ steps.vars.outputs.sha_short }} (patched via native/patches/goodbyedpi-0.2.3rc3-sealed-dll.patch to run in-process instead of as a child process), packaged with Sealed.EngineService.exe and matching WinDivert ${{ env.WINDIVERT_BASENAME }} runtime files."
           fi

@@ -50,8 +50,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
     private static readonly Dictionary<string, string> English = new()
     {
-        ["TitleBar_Main"] = "Sealed — Turkey",
-        ["TitleBar_Console"] = "Sealed — Console",
+        ["TitleBar_Main"] = "Sealed",
+        ["TitleBar_Console"] = "Sealed - Console",
 
         ["Hero_ProtectionActive"] = "Protection Active",
         ["Hero_ProtectionDisabled"] = "Protection Disabled",
@@ -63,12 +63,13 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Tab_Service"] = "Service",
         ["Tab_Settings"] = "Settings",
         ["Tab_Logs"] = "Logs",
+        ["Tab_About"] = "About",
 
         ["Builder_MissingBinariesTitle"] = "GoodbyeDPI Binaries Missing",
         ["Builder_MissingBinariesDesc"] = "Click below to download the official GoodbyeDPI-Turkey release automatically.",
         ["Builder_DownloadButton"] = "Download GoodbyeDPI-Turkey",
         ["Builder_QuickPresetLabel"] = "Quick Preset",
-        ["Builder_QuickPresetHint"] = "Loads a starting point below — tweak anything after.",
+        ["Builder_QuickPresetHint"] = "Loads a starting point below. Tweak anything afterward.",
         ["Builder_BaseModeLabel"] = "Base Mode",
         ["Builder_FakeRequestHeader"] = "Fake Request Tricks",
         ["Builder_FakeRequestDesc"] = "Layer these on top of any base mode to fool TTL- or sequence-based DPI.",
@@ -93,7 +94,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Builder_ExtraSpace"] = "Extra space (may break sites)",
         ["Builder_ParseAllPorts"] = "Check all ports for HTTP",
         ["Builder_DnsRedirectHeader"] = "DNS Redirect (built into GoodbyeDPI)",
-        ["Builder_DnsRedirectDesc"] = "Redirects GoodbyeDPI's own DNS traffic to dodge ISP poisoning — separate from the DNS tab, which reconfigures your network adapter.",
+        ["Builder_DnsRedirectDesc"] = "Redirects GoodbyeDPI's own DNS traffic to dodge ISP poisoning. This is separate from the DNS tab, which reconfigures your network adapter.",
         ["Builder_DnsRedirectEnable"] = "Enable DNS Redirect",
         ["Builder_DnsRedirectProvider"] = "Provider",
         ["Builder_DnsRedirectPort"] = "Port",
@@ -123,7 +124,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Dns_Reset"] = "Reset to DHCP (Automatic)",
 
         ["Service_Header"] = "Windows Background Service",
-        ["Service_Desc"] = "Install GoodbyeDPI as a system service so it runs automatically in the background on system boot without needing to open this app.",
+        ["Service_Desc"] = "Run protection as a system service so it starts automatically on boot, without needing to open this app.",
         ["Service_NotInstalled"] = "Service is not installed.",
         ["Service_Installed"] = "Service installed (auto-starts with Windows).",
         ["Service_Install"] = "Install as Service",
@@ -152,12 +153,19 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Tray_RemoveService"] = "Remove Service",
         ["Tray_AutoStart"] = "Auto-start with Windows",
         ["Tray_Exit"] = "Exit",
+
+        ["About_Description"] = "A modern tray app for DPI circumvention, built on GoodbyeDPI.",
+        ["About_CreditsHeader"] = "Credits",
+        ["About_CreditsDesc"] = "Sealed builds and runs these open-source projects in-process. None of this would work without them.",
+        ["About_GoodbyeDpiCredit"] = "The DPI circumvention engine Sealed builds from source and runs in-process. Licensed under the Apache License 2.0.",
+        ["About_GoodbyeDpiTurkeyCredit"] = "Sealed's Superonline presets are adapted from this project's Turkey-focused GoodbyeDPI configurations.",
+        ["About_WinDivertCredit"] = "The Windows packet capture/divert driver GoodbyeDPI uses to intercept and modify traffic. Dual-licensed under LGPLv3 or GPLv2.",
     };
 
     private static readonly Dictionary<string, string> Turkish = new()
     {
-        ["TitleBar_Main"] = "Sealed — Türkiye",
-        ["TitleBar_Console"] = "Sealed — Konsol",
+        ["TitleBar_Main"] = "Sealed",
+        ["TitleBar_Console"] = "Sealed - Konsol",
 
         ["Hero_ProtectionActive"] = "Koruma Aktif",
         ["Hero_ProtectionDisabled"] = "Koruma Devre Dışı",
@@ -169,12 +177,13 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Tab_Service"] = "Servis",
         ["Tab_Settings"] = "Ayarlar",
         ["Tab_Logs"] = "Günlükler",
+        ["Tab_About"] = "Hakkında",
 
         ["Builder_MissingBinariesTitle"] = "GoodbyeDPI Dosyaları Eksik",
         ["Builder_MissingBinariesDesc"] = "Resmi GoodbyeDPI-Turkey sürümünü otomatik indirmek için aşağıya tıklayın.",
         ["Builder_DownloadButton"] = "GoodbyeDPI-Turkey İndir",
         ["Builder_QuickPresetLabel"] = "Hazır Ayar",
-        ["Builder_QuickPresetHint"] = "Aşağıya bir başlangıç noktası yükler — sonra istediğiniz gibi değiştirin.",
+        ["Builder_QuickPresetHint"] = "Aşağıya bir başlangıç noktası yükler. Ardından dilediğiniz gibi değiştirebilirsiniz.",
         ["Builder_BaseModeLabel"] = "Temel Mod",
         ["Builder_FakeRequestHeader"] = "Sahte İstek Yöntemleri",
         ["Builder_FakeRequestDesc"] = "TTL veya sıra numarası tabanlı DPI'yi atlatmak için temel modun üzerine ekleyin.",
@@ -188,7 +197,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Builder_BlockQuic"] = "QUIC / HTTP3 Engelle",
         ["Builder_LimitPayload"] = "Büyük veri paketlerini sınırla (--max-payload)",
         ["Builder_BlockPassiveDpi"] = "Pasif DPI'yi engelle",
-        ["Builder_CustomHeader"] = "Manuel Parçalama ve Başlık Numaraları",
+        ["Builder_CustomHeader"] = "Manuel Parçalama ve Başlık Yöntemleri",
         ["Builder_CustomDesc"] = "Yalnızca Temel Mod \"Özel\" olarak ayarlandığında uygulanır.",
         ["Builder_HttpFrag"] = "HTTP Parçalama (-f)",
         ["Builder_HttpsFrag"] = "HTTPS Parçalama (-e)",
@@ -198,8 +207,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Builder_MixHostCase"] = "Host Başlığı Harflerini Karıştır",
         ["Builder_ExtraSpace"] = "Ekstra boşluk ekle (siteleri bozabilir)",
         ["Builder_ParseAllPorts"] = "HTTP için tüm portları kontrol et",
-        ["Builder_DnsRedirectHeader"] = "DNS Yönlendirme (GoodbyeDPI içinde)",
-        ["Builder_DnsRedirectDesc"] = "GoodbyeDPI'nin kendi DNS trafiğini ISP zehirlenmesinden kaçınmak için yönlendirir — ağ adaptörünüzü değiştiren DNS sekmesinden farklıdır.",
+        ["Builder_DnsRedirectHeader"] = "DNS Yönlendirme (GoodbyeDPI'ye yerleşik)",
+        ["Builder_DnsRedirectDesc"] = "GoodbyeDPI, İSS kaynaklı DNS zehirlenmesini önlemek için kendi DNS trafiğini yönlendirir. Bu, ağ adaptörünüzü yapılandıran DNS sekmesinden farklı bir özelliktir.",
         ["Builder_DnsRedirectEnable"] = "DNS Yönlendirmeyi Etkinleştir",
         ["Builder_DnsRedirectProvider"] = "Sağlayıcı",
         ["Builder_DnsRedirectPort"] = "Port",
@@ -229,7 +238,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Dns_Reset"] = "DHCP'ye Sıfırla (Otomatik)",
 
         ["Service_Header"] = "Windows Arka Plan Servisi",
-        ["Service_Desc"] = "Bu uygulamayı açmaya gerek kalmadan sistem açılışında arka planda otomatik çalışması için GoodbyeDPI'yi sistem servisi olarak kurun.",
+        ["Service_Desc"] = "Korumayı sistem servisi olarak çalıştırın; böylece bu uygulamayı açmanıza gerek kalmadan Windows açılışında otomatik olarak başlar.",
         ["Service_NotInstalled"] = "Servis kurulu değil.",
         ["Service_Installed"] = "Servis kuruldu (Windows ile otomatik başlar).",
         ["Service_Install"] = "Servis Olarak Kur",
@@ -258,5 +267,12 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         ["Tray_RemoveService"] = "Servisi Kaldır",
         ["Tray_AutoStart"] = "Windows ile Otomatik Başlat",
         ["Tray_Exit"] = "Çıkış",
+
+        ["About_Description"] = "GoodbyeDPI temelli, modern bir DPI atlatma sistem tepsisi uygulaması.",
+        ["About_CreditsHeader"] = "Emeği Geçenler",
+        ["About_CreditsDesc"] = "Sealed, bu açık kaynak projeleri kaynağından derleyip süreç içinde çalıştırır. Onlar olmadan bu uygulama çalışmazdı.",
+        ["About_GoodbyeDpiCredit"] = "Sealed'in kaynağından derleyip süreç içinde çalıştırdığı DPI atlatma motoru. Apache License 2.0 ile lisanslanmıştır.",
+        ["About_GoodbyeDpiTurkeyCredit"] = "Sealed'in Superonline hazır ayarları, bu projenin Türkiye'ye özel GoodbyeDPI yapılandırmalarından uyarlanmıştır.",
+        ["About_WinDivertCredit"] = "GoodbyeDPI'nin trafiği yakalamak ve değiştirmek için kullandığı Windows paket yakalama/yönlendirme sürücüsü. LGPLv3 veya GPLv2 ile çift lisanslıdır.",
     };
 }

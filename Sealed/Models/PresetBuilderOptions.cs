@@ -25,7 +25,7 @@ public enum FragmentationStrategy
 }
 
 /// <summary>
-/// Structured, editable model behind the CLI arguments passed to goodbyedpi.exe. Mirrors the real
+/// Structured, editable model behind the CLI arguments passed to goodbyedpi.dll. Mirrors the real
 /// flags documented at https://github.com/ValdikSS/GoodbyeDPI - a "Base Mode" contributes the legacy/modern
 /// modeset shortcut (or nothing, for Custom), and everything else layers independently on top, matching how
 /// the original bundled presets actually combine flags (e.g. "-9 --set-ttl 3").

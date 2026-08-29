@@ -14,24 +14,17 @@ public class BinaryManager
 
     private static readonly string[] RequiredFiles =
     {
-        "goodbyedpi.exe",
+        "goodbyedpi.dll",
         "WinDivert.dll"
     };
 
     public bool AreBinariesPresent(string enginePath)
     {
-        if (string.IsNullOrWhiteSpace(enginePath) || !Directory.Exists(enginePath))
-            return false;
-
-        // Check if root enginePath has goodbyedpi.exe and WinDivert.dll
-        bool hasRootBinaries = RequiredFiles.All(f => File.Exists(Path.Combine(enginePath, f)));
-        if (hasRootBinaries) return true;
-
-        // Check if x86_64 or x86 subfolder has them
-        bool has64 = File.Exists(Path.Combine(enginePath, "x86_64", "goodbyedpi.exe"));
-        bool has86 = File.Exists(Path.Combine(enginePath, "x86", "goodbyedpi.exe"));
-
-        return has64 || has86;
+        // Checks the launch directory and the install directory (wherever
+        // Sealed.exe itself is currently running from) before falling back
+        // to enginePath, the configured download directory - see
+        // EnginePathResolver.
+        return EnginePathResolver.FindEngineDirectory(enginePath, RequiredFiles) != null;
     }
 
     public async Task<(bool Success, string Message)> DownloadAndExtractAsync(
@@ -82,13 +75,13 @@ public class BinaryManager
             // Extract ZIP (fileStream is completely closed and disposed above)
             ZipFile.ExtractToDirectory(zipPath, enginePath, overwriteFiles: true);
 
-            // Determine architecture folder (x86_64 for 64-bit Windows, x86 for 32-bit)
-            string archFolder = Environment.Is64BitOperatingSystem ? "x86_64" : "x86";
-            string archPath = Path.Combine(enginePath, archFolder);
+            // Sealed is a self-contained win-x64 app and can't run on 32-bit
+            // Windows at all, so the engine package only ships x86_64.
+            string archPath = Path.Combine(enginePath, "x86_64");
 
             if (Directory.Exists(archPath))
             {
-                // Copy the required binaries (goodbyedpi.exe, WinDivert.dll, WinDivert64.sys/WinDivert32.sys) to engine root
+                // Copy the required binaries (goodbyedpi.dll, Sealed.EngineService.exe, WinDivert.dll, WinDivert64.sys) to engine root
                 foreach (var file in Directory.GetFiles(archPath))
                 {
                     var destFile = Path.Combine(enginePath, Path.GetFileName(file));
