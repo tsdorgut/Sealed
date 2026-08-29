@@ -14,7 +14,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AssemblyName>Sealed</AssemblyName>
     <RootNamespace>Sealed</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Description>Modern GoodbyeDPI-Turkey tray application</Description>
   </PropertyGroup>
 

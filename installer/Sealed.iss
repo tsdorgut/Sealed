@@ -72,7 +72,11 @@ Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Without runascurrentuser, Inno launches the postinstall "Launch" entry as
+; the original pre-elevation user rather than inheriting Setup's elevated
+; token - and Sealed.exe requires admin (app.manifest), so it fails to start
+; on its own from there. runascurrentuser keeps it on Setup's elevated token.
+Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runascurrentuser
 
 [UninstallRun]
 ; Best-effort cleanup of the optional Windows service (Services\WindowsServiceManager.cs)
