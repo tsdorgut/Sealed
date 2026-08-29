@@ -2,6 +2,8 @@
 [Bb]in/
 [Oo]bj/
 publish/
+installer/Output/
+installer/version.iss
 
 # Visual Studio
 .vs/

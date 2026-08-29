@@ -426,9 +426,34 @@
                             <StackPanel HorizontalAlignment="Center" Margin="0,8,0,8">
                                 <Image Source="pack://application:,,,/Assets/app_icon.png" Width="48" Height="48" Margin="0,0,0,12"/>
                                 <TextBlock Text="Sealed" Style="{StaticResource HeadingMedium}" FontSize="20" HorizontalAlignment="Center"/>
-                                <TextBlock Text="v1.0.0" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                <TextBlock Text="{Binding CurrentVersionText}" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                 <TextBlock Text="{loc:Loc About_Description}" Style="{StaticResource TextCaption}"
                                            TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SectionCard}">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Loc About_UpdatesHeader}" Style="{StaticResource HeadingMedium}" Margin="0,0,0,4"/>
+                                <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource TextCaption}"
+                                           TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                                <ProgressBar Value="{Binding UpdateDownloadProgress}" Height="4" Margin="0,0,0,8"
+                                             Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource BoolToVis}}"/>
+
+                                <TextBlock Text="{Binding UpdateReleaseNotes}" Style="{StaticResource TextCaption}"
+                                           TextWrapping="Wrap" Margin="0,0,0,12" MaxHeight="120"
+                                           Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}"/>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Loc About_CheckForUpdates}" Command="{Binding CheckForUpdatesCommand}"
+                                               Appearance="Secondary" Icon="{ui:SymbolIcon ArrowSync24}"
+                                               Padding="10,4" FontSize="11" Margin="0,0,6,0"/>
+                                    <ui:Button Content="{loc:Loc About_DownloadAndInstall}" Command="{Binding DownloadAndInstallUpdateCommand}"
+                                               Appearance="Primary" Icon="{ui:SymbolIcon ArrowDownload24}"
+                                               Padding="10,4" FontSize="11"
+                                               Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 

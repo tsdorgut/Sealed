@@ -110,10 +110,16 @@ jobs:
         run: |
           if ("${{ github.ref_type }}" -eq "tag") {
             $version = "${{ github.ref_name }}"
+            $cleanVersion = $version.TrimStart("v")
+            if ($cleanVersion -notmatch '^\d+(\.\d+){1,3}$') {
+              $cleanVersion = "0.0.0"
+            }
           } else {
             $version = "dev-$(git rev-parse --short HEAD)"
+            $cleanVersion = "0.0.0"
           }
           echo "version=$version" >> $env:GITHUB_OUTPUT
+          echo "clean_version=$cleanVersion" >> $env:GITHUB_OUTPUT
 
       - name: Package standalone zip
         shell: pwsh
@@ -128,12 +134,56 @@ jobs:
           name: Sealed-${{ steps.vars.outputs.version }}-win-x64
           path: ${{ env.ZIP_NAME }}
 
+      # windows-latest normally ships Inno Setup preinstalled, but its
+      # version (and therefore install path) has changed before - search
+      # PATH and both possible Program Files locations before falling back
+      # to installing it via choco.
+      - name: Locate or install Inno Setup
+        shell: pwsh
+        run: |
+          $isccPath = $null
+
+          $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if ($cmd) { $isccPath = $cmd.Source }
+
+          if (-not $isccPath) {
+            $found = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $isccPath = $found.FullName }
+          }
+
+          if (-not $isccPath) {
+            choco install innosetup -y --no-progress
+            $found = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $isccPath = $found.FullName }
+          }
+
+          if (-not $isccPath) { throw "ISCC.exe not found" }
+          echo "ISCC_PATH=$isccPath" >> $env:GITHUB_ENV
+
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          "#define AppVersion `"${{ steps.vars.outputs.clean_version }}`"" | Set-Content -Path "installer\version.iss" -Encoding utf8
+
+          & "$env:ISCC_PATH" installer\Sealed.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+          $installerPath = "installer\Output\SealedSetup-${{ steps.vars.outputs.clean_version }}.exe"
+          if (-not (Test-Path $installerPath)) { throw "Expected installer not found at $installerPath" }
+          echo "INSTALLER_PATH=$installerPath" >> $env:GITHUB_ENV
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sealed-${{ steps.vars.outputs.version }}-installer
+          path: ${{ env.INSTALLER_PATH }}
+
       - name: Publish release
         if: github.ref_type == 'tag'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
-          gh release create "${{ github.ref_name }}" "${{ env.ZIP_NAME }}" `
+          gh release create "${{ github.ref_name }}" "${{ env.ZIP_NAME }}" "${{ env.INSTALLER_PATH }}" `
             --title "Sealed ${{ github.ref_name }}" `
-            --notes "Standalone build: Sealed.exe with the GoodbyeDPI engine bundled alongside it - no separate download needed."
+            --notes "Two ways to install: SealedSetup-*.exe (recommended - installs to Program Files with a Start Menu shortcut and uninstaller, and is what Sealed's in-app updater looks for) or the standalone Sealed-*-win-x64.zip (portable, extract and run)."

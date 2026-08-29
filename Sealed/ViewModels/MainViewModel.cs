@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Reflection;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -21,6 +22,9 @@ public partial class MainViewModel : ObservableObject
     private readonly DnsHelper _dnsHelper = new();
     private readonly AutoStartManager _autoStartManager = new();
     private readonly SettingsManager _settingsManager = new();
+    private readonly UpdateChecker _updateChecker = new();
+
+    private string? _pendingInstallerUrl;
 
     private bool _suppressQuickPresetApply;
     private bool _suppressBuilderReactions;
@@ -41,6 +45,19 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _engineReady;
     [ObservableProperty] private string _notificationText = string.Empty;
     [ObservableProperty] private bool _showNotification;
+
+    [ObservableProperty] private bool _isCheckingForUpdate;
+    [ObservableProperty] private bool _isDownloadingUpdate;
+    [ObservableProperty] private int _updateDownloadProgress;
+    [ObservableProperty] private bool _updateAvailable;
+    [ObservableProperty] private string _latestVersionTag = string.Empty;
+    [ObservableProperty] private string _updateReleaseNotes = string.Empty;
+    [ObservableProperty] private string _updateStatusText = string.Empty;
+
+    public string CurrentVersionText => $"v{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
+
+    /// <summary>Raised when a downloaded installer has been launched and Sealed should exit to let it run.</summary>
+    public event Action? ExitRequested;
 
     public ObservableCollection<ConfigPreset> Presets { get; } = new();
     public ObservableCollection<DnsProvider> DnsProviders { get; } = new();
@@ -272,6 +289,64 @@ public partial class MainViewModel : ObservableObject
         EngineReady = _binaryManager.AreBinariesPresent(EnginePath);
 
         ShowNotificationMessage(result.Message);
+    }
+
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (IsCheckingForUpdate) return;
+
+        var L = LocalizationManager.Instance;
+        IsCheckingForUpdate = true;
+        UpdateAvailable = false;
+        UpdateStatusText = L["About_CheckingForUpdates"];
+
+        var result = await _updateChecker.CheckForUpdateAsync();
+        IsCheckingForUpdate = false;
+
+        if (!result.Success)
+        {
+            UpdateStatusText = L["About_UpdateCheckFailed"];
+            return;
+        }
+
+        if (result.IsUpdateAvailable)
+        {
+            UpdateAvailable = true;
+            LatestVersionTag = result.LatestVersion;
+            UpdateReleaseNotes = result.ReleaseNotes;
+            _pendingInstallerUrl = result.DownloadUrl;
+            UpdateStatusText = string.Format(L["About_UpdateAvailable"], result.LatestVersion);
+        }
+        else
+        {
+            UpdateStatusText = L["About_UpToDate"];
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadAndInstallUpdateAsync()
+    {
+        if (string.IsNullOrEmpty(_pendingInstallerUrl) || IsDownloadingUpdate) return;
+
+        IsDownloadingUpdate = true;
+        var progress = new Progress<(int Percent, string Status)>(p =>
+        {
+            UpdateDownloadProgress = p.Percent;
+            UpdateStatusText = p.Status;
+        });
+
+        var (success, pathOrMessage) = await _updateChecker.DownloadInstallerAsync(_pendingInstallerUrl, progress);
+        IsDownloadingUpdate = false;
+
+        if (!success)
+        {
+            ShowNotificationMessage(pathOrMessage);
+            return;
+        }
+
+        UpdateChecker.LaunchInstaller(pathOrMessage);
+        ExitRequested?.Invoke();
     }
 
     [RelayCommand]

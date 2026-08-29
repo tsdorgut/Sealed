@@ -13,6 +13,12 @@ Sealed loads GoodbyeDPI's DPI-circumvention engine in-process and drives it thro
 - Windows 10/11, x64
 - Administrator privileges (needed by the underlying WinDivert driver)
 
+## Installing
+
+Download the latest `SealedSetup-X.Y.Z.exe` from [Releases](https://github.com/tsdorgut/Sealed/releases) and run it — it installs Sealed to Program Files, adds a Start Menu shortcut, and registers an uninstaller. The app's About tab can check for and install new versions from there afterwards.
+
+Prefer a portable copy? Grab the `Sealed-X.Y.Z-win-x64.zip` from the same release instead, extract it anywhere, and run `Sealed.exe` — no installer, no uninstall entry, no in-app updates.
+
 ## Building
 
 ```

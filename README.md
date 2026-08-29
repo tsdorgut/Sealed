@@ -13,6 +13,12 @@ Sealed, GoodbyeDPI'nin DPI atlatma motorunu süreç içinde (in-process) yükler
 - Windows 10/11, x64
 - Yönetici (administrator) yetkisi (altyapıdaki WinDivert sürücüsü için gerekli)
 
+## Kurulum
+
+[Releases](https://github.com/tsdorgut/Sealed/releases) sayfasından en son `SealedSetup-X.Y.Z.exe` dosyasını indirip çalıştırın — Sealed'i Program Files'a kurar, Başlat Menüsü'ne kısayol ekler ve bir kaldırıcı (uninstaller) kaydeder. Uygulamanın Hakkında sekmesi daha sonra yeni sürümleri denetleyip kurabilir.
+
+Taşınabilir bir kopya mı istiyorsunuz? Aynı sürümden `Sealed-X.Y.Z-win-x64.zip` dosyasını indirin, istediğiniz yere çıkarın ve `Sealed.exe`'yi çalıştırın — kurulum yapılmaz, kaldırma kaydı oluşmaz, uygulama içi güncelleme olmaz.
+
 ## Derleme
 
 ```

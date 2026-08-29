@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Text;
+using System.Threading;
 using System.Windows;
 using Sealed.Localization;
 using Sealed.ViewModels;
@@ -10,6 +11,12 @@ namespace Sealed;
 
 public partial class App : System.Windows.Application
 {
+    private const string SingleInstanceMutexName = "Sealed_GoodbyeDPI_SingleInstance_Mutex";
+    private const string ShowRequestEventName = "Sealed_GoodbyeDPI_SingleInstance_ShowRequest";
+
+    private Mutex? _singleInstanceMutex;
+    private EventWaitHandle? _showRequestEvent;
+
     private WinForms.NotifyIcon? _notifyIcon;
     private MainViewModel _viewModel = null!;
     private SettingsWindow? _settingsWindow;
@@ -39,6 +46,26 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        _singleInstanceMutex = new Mutex(true, SingleInstanceMutexName, out bool createdNew);
+        if (!createdNew)
+        {
+            try
+            {
+                using var existingInstanceEvent = EventWaitHandle.OpenExisting(ShowRequestEventName);
+                existingInstanceEvent.Set();
+            }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+                // The running instance hasn't created its event yet; nothing more we can do.
+            }
+
+            Shutdown();
+            return;
+        }
+
+        _showRequestEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowRequestEventName);
+        StartShowRequestListener(_showRequestEvent);
+
         Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark);
 
         _viewModel = new MainViewModel();
@@ -48,6 +75,8 @@ public partial class App : System.Windows.Application
             if (args.PropertyName == nameof(MainViewModel.IsRunning))
                 UpdateTrayIcon();
         };
+
+        _viewModel.ExitRequested += () => Dispatcher.Invoke(ExitApplication);
 
         LocalizationManager.Instance.PropertyChanged += (_, args) =>
         {
@@ -63,6 +92,29 @@ public partial class App : System.Windows.Application
         {
             ShowSettingsWindow();
         }
+
+        // Silent, non-blocking check so the About tab is already up to date
+        // if/when the user opens Settings - no popup on its own.
+        _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(
+            _ => _viewModel.CheckForUpdatesCommand.ExecuteAsync(null),
+            TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void StartShowRequestListener(EventWaitHandle showRequestEvent)
+    {
+        var thread = new Thread(() =>
+        {
+            while (true)
+            {
+                showRequestEvent.WaitOne();
+                Dispatcher.Invoke(ShowSettingsWindow);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "SingleInstanceShowListener"
+        };
+        thread.Start();
     }
 
     private void CreateTrayIcon()
@@ -246,6 +298,12 @@ public partial class App : System.Windows.Application
     {
         _viewModel.Shutdown();
         _notifyIcon?.Dispose();
+        _showRequestEvent?.Dispose();
+        if (_singleInstanceMutex != null)
+        {
+            _singleInstanceMutex.ReleaseMutex();
+            _singleInstanceMutex.Dispose();
+        }
         Shutdown();
     }
 }
