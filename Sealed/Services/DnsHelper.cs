@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
-using CleanDPI.Models;
+using Sealed.Models;
 
-namespace CleanDPI.Services;
+namespace Sealed.Services;
 
 public class DnsHelper
 {

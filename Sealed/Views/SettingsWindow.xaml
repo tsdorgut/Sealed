@@ -1,10 +1,10 @@
-<ui:FluentWindow x:Class="CleanDPI.Views.SettingsWindow"
+<ui:FluentWindow x:Class="Sealed.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        xmlns:conv="clr-namespace:CleanDPI.Converters"
-        xmlns:loc="clr-namespace:CleanDPI.Localization"
-        Title="CleanDPI"
+        xmlns:conv="clr-namespace:Sealed.Converters"
+        xmlns:loc="clr-namespace:Sealed.Localization"
+        Title="Sealed"
         Icon="pack://application:,,,/Assets/tray_icon.ico"
         Width="600" Height="760"
         MinWidth="540" MinHeight="640"
@@ -441,7 +441,7 @@
                             ValdikSS/GoodbyeDPI
                         </Hyperlink>
                     </TextBlock>
-                    <TextBlock Text="CleanDPI v1.0.0" Style="{StaticResource TextCaption}"
+                    <TextBlock Text="Sealed v1.0.0" Style="{StaticResource TextCaption}"
                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
             </Grid>

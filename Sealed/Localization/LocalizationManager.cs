@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 
-namespace CleanDPI.Localization;
+namespace Sealed.Localization;
 
 public enum AppLanguage
 {
@@ -50,8 +50,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
     private static readonly Dictionary<string, string> English = new()
     {
-        ["TitleBar_Main"] = "CleanDPI — Turkey",
-        ["TitleBar_Console"] = "CleanDPI — Console",
+        ["TitleBar_Main"] = "Sealed — Turkey",
+        ["TitleBar_Console"] = "Sealed — Console",
 
         ["Hero_ProtectionActive"] = "Protection Active",
         ["Hero_ProtectionDisabled"] = "Protection Disabled",
@@ -131,7 +131,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
         ["Settings_AutomationHeader"] = "Automation Preferences",
         ["Settings_EnforceDns"] = "Enforce Secure DNS on Start",
-        ["Settings_LaunchOnLogin"] = "Launch CleanDPI on Windows Login",
+        ["Settings_LaunchOnLogin"] = "Launch Sealed on Windows Login",
         ["Settings_AutoRestart"] = "Auto-restart engine if process exits",
         ["Settings_EngineDirHeader"] = "Engine Directory",
         ["Settings_Redownload"] = "Redownload Engine Binaries",
@@ -156,8 +156,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
     private static readonly Dictionary<string, string> Turkish = new()
     {
-        ["TitleBar_Main"] = "CleanDPI — Türkiye",
-        ["TitleBar_Console"] = "CleanDPI — Konsol",
+        ["TitleBar_Main"] = "Sealed — Türkiye",
+        ["TitleBar_Console"] = "Sealed — Konsol",
 
         ["Hero_ProtectionActive"] = "Koruma Aktif",
         ["Hero_ProtectionDisabled"] = "Koruma Devre Dışı",
@@ -237,7 +237,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
         ["Settings_AutomationHeader"] = "Otomasyon Tercihleri",
         ["Settings_EnforceDns"] = "Başlangıçta Güvenli DNS'i Zorla",
-        ["Settings_LaunchOnLogin"] = "Windows Girişinde CleanDPI'yi Başlat",
+        ["Settings_LaunchOnLogin"] = "Windows Girişinde Sealed'i Başlat",
         ["Settings_AutoRestart"] = "İşlem kapanırsa motoru otomatik yeniden başlat",
         ["Settings_EngineDirHeader"] = "Motor Dizini",
         ["Settings_Redownload"] = "Motor Dosyalarını Yeniden İndir",

@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
-using CleanDPI.Models;
+using Sealed.Models;
 using Wpf.Ui.Controls;
 
-namespace CleanDPI.Converters;
+namespace Sealed.Converters;
 
 public class BoolToVisibilityConverter : IValueConverter
 {

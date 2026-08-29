@@ -3,14 +3,14 @@ using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 
-namespace CleanDPI.Services;
+namespace Sealed.Services;
 
 public class BinaryManager
 {
     // Built by .github/workflows/build-goodbyedpi.yml from the vendored
     // external/GoodbyeDPI submodule - not a third-party binary.
     private const string DownloadUrl =
-        "https://github.com/tsdorgut/CleanDPI/releases/latest/download/goodbyedpi-engine.zip";
+        "https://github.com/tsdorgut/Sealed/releases/latest/download/goodbyedpi-engine.zip";
 
     private static readonly string[] RequiredFiles =
     {
@@ -47,7 +47,7 @@ public class BinaryManager
 
             using (var httpClient = new HttpClient())
             {
-                httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("CleanDPI/1.0");
+                httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("Sealed/1.0");
 
                 using (var response = await httpClient.GetAsync(DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct))
                 {

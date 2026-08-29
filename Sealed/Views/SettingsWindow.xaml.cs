@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Windows;
-using CleanDPI.ViewModels;
+using Sealed.ViewModels;
 
-namespace CleanDPI.Views;
+namespace Sealed.Views;
 
 public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
 {

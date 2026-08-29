@@ -1,8 +1,8 @@
 using System.Collections.Specialized;
 using System.Windows;
-using CleanDPI.ViewModels;
+using Sealed.ViewModels;
 
-namespace CleanDPI.Views;
+namespace Sealed.Views;
 
 public partial class LogWindow : Wpf.Ui.Controls.FluentWindow
 {

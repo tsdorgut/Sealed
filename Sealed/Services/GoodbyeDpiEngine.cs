@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 
-namespace CleanDPI.Services;
+namespace Sealed.Services;
 
 public class GoodbyeDpiEngine : IDisposable
 {
@@ -86,7 +86,7 @@ public class GoodbyeDpiEngine : IDisposable
                     if (_process == proc)
                     {
                         _process = null;
-                        OnLogOutput?.Invoke("[CleanDPI] GoodbyeDPI process exited.");
+                        OnLogOutput?.Invoke("[Sealed] GoodbyeDPI process exited.");
                         OnStatusChanged?.Invoke(false);
                     }
                 }
@@ -98,7 +98,7 @@ public class GoodbyeDpiEngine : IDisposable
 
             _process = proc;
 
-            OnLogOutput?.Invoke($"[CleanDPI] Started: goodbyedpi.exe {arguments}");
+            OnLogOutput?.Invoke($"[Sealed] Started: goodbyedpi.exe {arguments}");
             OnStatusChanged?.Invoke(true);
         }
     }
@@ -139,7 +139,7 @@ public class GoodbyeDpiEngine : IDisposable
             }
         });
 
-        OnLogOutput?.Invoke("[CleanDPI] GoodbyeDPI stopped.");
+        OnLogOutput?.Invoke("[Sealed] GoodbyeDPI stopped.");
         OnStatusChanged?.Invoke(false);
     }
 

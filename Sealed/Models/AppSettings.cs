@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace CleanDPI.Models;
+namespace Sealed.Models;
 
 public class AppSettings
 {
@@ -23,10 +23,10 @@ public class AppSettings
     [JsonIgnore]
     public string SettingsFilePath => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "CleanDPI", "settings.json");
+        "Sealed", "settings.json");
 
     [JsonIgnore]
     public string DefaultEnginePath => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "CleanDPI", "engine");
+        "Sealed", "engine");
 }

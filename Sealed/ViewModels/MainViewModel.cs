@@ -2,12 +2,12 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CleanDPI.Localization;
-using CleanDPI.Models;
-using CleanDPI.Services;
+using Sealed.Localization;
+using Sealed.Models;
+using Sealed.Services;
 using Application = System.Windows.Application;
 
-namespace CleanDPI.ViewModels;
+namespace Sealed.ViewModels;
 
 public sealed record ModeOption(GoodbyeDpiMode Value, string Label);
 public sealed record FragStrategyOption(FragmentationStrategy Value, string Label);

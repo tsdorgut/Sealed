@@ -1,11 +1,11 @@
 using Microsoft.Win32;
 
-namespace CleanDPI.Services;
+namespace Sealed.Services;
 
 public class AutoStartManager
 {
     private const string RegistryKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
-    private const string AppName = "CleanDPI";
+    private const string AppName = "Sealed";
 
     public bool IsAutoStartEnabled()
     {

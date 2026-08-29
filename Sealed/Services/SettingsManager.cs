@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text.Json;
-using CleanDPI.Models;
+using Sealed.Models;
 
-namespace CleanDPI.Services;
+namespace Sealed.Services;
 
 public class SettingsManager
 {

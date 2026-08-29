@@ -1,4 +1,4 @@
-namespace CleanDPI.Models;
+namespace Sealed.Models;
 
 public class DnsProvider
 {

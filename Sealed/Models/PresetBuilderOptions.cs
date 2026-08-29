@@ -1,7 +1,7 @@
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace CleanDPI.Models;
+namespace Sealed.Models;
 
 public enum GoodbyeDpiMode
 {

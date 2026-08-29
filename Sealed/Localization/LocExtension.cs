@@ -2,7 +2,7 @@ using System.Windows.Markup;
 using Binding = System.Windows.Data.Binding;
 using BindingMode = System.Windows.Data.BindingMode;
 
-namespace CleanDPI.Localization;
+namespace Sealed.Localization;
 
 /// <summary>
 /// Usage in XAML: Text="{loc:Loc Tab_Builder}". Resolves live against LocalizationManager.Instance

@@ -1,12 +1,12 @@
 using System.Drawing;
 using System.Drawing.Text;
 using System.Windows;
-using CleanDPI.Localization;
-using CleanDPI.ViewModels;
-using CleanDPI.Views;
+using Sealed.Localization;
+using Sealed.ViewModels;
+using Sealed.Views;
 using WinForms = System.Windows.Forms;
 
-namespace CleanDPI;
+namespace Sealed;
 
 public partial class App : System.Windows.Application
 {
@@ -72,7 +72,7 @@ public partial class App : System.Windows.Application
         _notifyIcon = new WinForms.NotifyIcon
         {
             Visible = true,
-            Text = "CleanDPI — GoodbyeDPI Turkey"
+            Text = "Sealed — GoodbyeDPI Turkey"
         };
 
         UpdateTrayIconImage(false);
@@ -147,8 +147,8 @@ public partial class App : System.Windows.Application
             if (_notifyIcon != null)
             {
                 _notifyIcon.Text = running
-                    ? "CleanDPI — Active"
-                    : "CleanDPI — Inactive";
+                    ? "Sealed — Active"
+                    : "Sealed — Inactive";
             }
         });
     }

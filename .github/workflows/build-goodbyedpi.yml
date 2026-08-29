@@ -81,7 +81,7 @@ jobs:
         id: package
         run: |
           tag="engine-${{ steps.vars.outputs.sha_short }}"
-          # Fixed filename: CleanDPI's BinaryManager fetches this exact name
+          # Fixed filename: Sealed's BinaryManager fetches this exact name
           # off the *latest* GitHub release, regardless of which submodule
           # commit produced it.
           zip_name="goodbyedpi-engine.zip"

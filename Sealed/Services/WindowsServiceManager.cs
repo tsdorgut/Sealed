@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 
-namespace CleanDPI.Services;
+namespace Sealed.Services;
 
 public class WindowsServiceManager
 {
