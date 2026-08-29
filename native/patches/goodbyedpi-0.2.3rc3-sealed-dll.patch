@@ -1,0 +1,618 @@
+diff --git a/src/Makefile b/src/Makefile
+index 015490e..0844d8a 100644
+--- a/src/Makefile
++++ b/src/Makefile
+@@ -6,50 +6,54 @@ WINDIVERTHEADERS = ../../../include
+ WINDIVERTLIBS = ../../binary
+ MINGWLIB = /usr/x86_64-w64-mingw32/lib/
+ 
+-TARGET = goodbyedpi.exe
+-# Linking SSP does not work for some reason, the executable doesn't start.
+-#LIBS = -L$(WINDIVERTLIBS) -Wl,-Bstatic -lssp -Wl,-Bdynamic -lWinDivert -lws2_32
++# Sealed builds GoodbyeDPI as an in-process library (goodbyedpi.dll), loaded
++# by Sealed.exe or the Sealed.EngineService.exe service host, instead of
++# launching a standalone goodbyedpi.exe child process. See dllwrap.c/dllwrap.h
++# (added by native/patches/goodbyedpi-0.2.3rc3-sealed-dll.patch in the Sealed
++# repo) for the exported C ABI.
++TARGET = goodbyedpi.dll
++IMPLIB = libgoodbyedpi.dll.a
+ LIBS = -L$(WINDIVERTLIBS) -lWinDivert -lws2_32 -l:libssp.a
+ CC = $(CPREFIX)gcc
+ 
+-CCWINDRES = $(CPREFIX)windres
+-ifeq (, $(shell which $(CPREFIX)windres))
+-	CCWINDRES = windres
+-endif
+-
+-CFLAGS = -std=c99 -pie -fPIE -pipe -I$(WINDIVERTHEADERS) -L$(WINDIVERTLIBS) \
++CFLAGS = -std=c99 -pipe -I$(WINDIVERTHEADERS) -L$(WINDIVERTLIBS) \
++         -DGOODBYEDPI_DLL \
+          -O2 -D_FORTIFY_SOURCE=2 -fstack-protector \
+          -Wall -Wextra -Wpedantic -Wformat=2 -Wformat-overflow=2 -Wformat-truncation=2 \
+          -Wformat-security -Wno-format-nonliteral -Wshadow -Wstrict-aliasing=1 \
+          -Wnull-dereference -Warray-bounds=2 -Wimplicit-fallthrough=3 \
+          -Wstringop-overflow=4 \
+          -Wformat-signedness -Wstrict-overflow=2 -Wcast-align=strict \
+-         -Wfloat-equal -Wcast-align -Wsign-conversion \
+-         #-fstack-protector-strong
+-LDFLAGS = -fstack-protector -Wl,-O1,-pie,--dynamicbase,--nxcompat,--sort-common,--as-needed \
+--Wl,--disable-auto-image-base
++         -Wfloat-equal -Wcast-align -Wsign-conversion
++LDFLAGS = -shared -fstack-protector \
++          -Wl,-O1,--dynamicbase,--nxcompat,--sort-common,--as-needed \
++          -Wl,--out-implib,$(IMPLIB)
+ 
+ ifdef BIT64
+-	LDFLAGS += -Wl,--high-entropy-va -Wl,--pic-executable,-e,mainCRTStartup
++	LDFLAGS += -Wl,--high-entropy-va
+ else
+ 	CFLAGS += -m32
+-	LDFLAGS += -Wl,--pic-executable,-e,_mainCRTStartup -m32
++	LDFLAGS += -m32
+ endif
+ 
+-.PHONY: default all clean
++.PHONY: default all dll clean
+ 
+ default: $(TARGET)
+ all: default
++dll: $(TARGET)
+ 
+-OBJECTS = $(patsubst %.c, %.o, $(wildcard *.c utils/*.c)) goodbyedpi-rc.o
++# service.c/service.h are upstream's standalone-.exe Windows Service
++# integration (they call main(), which no longer exists under this name -
++# see goodbyedpi_main in goodbyedpi.c) - not part of the DLL build. Sealed's
++# own service host shim (native/service-host in the Sealed repo) does its
++# own SCM registration and calls this DLL's exported goodbyedpi_start/stop.
++SOURCES = $(filter-out service.c, $(wildcard *.c utils/*.c))
++OBJECTS = $(patsubst %.c, %.o, $(SOURCES))
+ HEADERS = $(wildcard *.h utils/*.h)
+ 
+ %.o: %.c $(HEADERS)
+ 	$(CC) $(CFLAGS) -c $< -o $@
+ 
+-goodbyedpi-rc.o:
+-	$(CCWINDRES) goodbyedpi-rc.rc goodbyedpi-rc.o
+-
+ .PRECIOUS: $(TARGET) $(OBJECTS)
+ 
+ $(TARGET): $(OBJECTS)
+@@ -57,4 +61,4 @@ $(TARGET): $(OBJECTS)
+ 
+ clean:
+ 	-rm -f *.o utils/*.o
+-	-rm -f $(TARGET)
++	-rm -f $(TARGET) $(IMPLIB)
+diff --git a/src/dllwrap.c b/src/dllwrap.c
+new file mode 100644
+index 0000000..0e5da24
+--- /dev/null
++++ b/src/dllwrap.c
+@@ -0,0 +1,187 @@
++/*
++ * Sealed's in-process library wrapper around GoodbyeDPI - see dllwrap.h.
++ * Only compiled into the goodbyedpi.dll build (GOODBYEDPI_DLL defined).
++ */
++#include <windows.h>
++#include <stdio.h>
++#include <stdarg.h>
++#include <stdlib.h>
++#include <string.h>
++#include "goodbyedpi.h"
++
++#define GD_MUTEX_NAME L"Global\\Sealed_GoodbyeDPI_Engine"
++#define GD_LOG_BUFFER_SIZE 4096
++
++jmp_buf gd_recovery_point;
++int gd_last_exit_code = 0;
++
++static CRITICAL_SECTION g_callback_lock;
++static GdLogCallback g_log_callback = NULL;
++static GdStatusCallback g_status_callback = NULL;
++
++static HANDLE g_run_mutex = NULL;
++static HANDLE g_worker_thread = NULL;
++static volatile LONG g_is_running = 0;
++
++static int g_argc = 0;
++static char **g_argv = NULL;
++
++BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD reason, LPVOID reserved) {
++    (void)hinstDLL;
++    (void)reserved;
++    if (reason == DLL_PROCESS_ATTACH) {
++        InitializeCriticalSection(&g_callback_lock);
++    } else if (reason == DLL_PROCESS_DETACH) {
++        DeleteCriticalSection(&g_callback_lock);
++    }
++    return TRUE;
++}
++
++/* NOTE: goodbyedpi.h's macro redefinition of printf/puts (see dllwrap.h)
++ * only applies to translation units that include goodbyedpi.h *after* this
++ * point - this file's own vsnprintf/fputs calls below are the real CRT ones. */
++void gd_log(const char *fmt, ...) {
++    char buffer[GD_LOG_BUFFER_SIZE];
++    va_list args;
++
++    va_start(args, fmt);
++    vsnprintf(buffer, sizeof(buffer) - 1, fmt, args);
++    va_end(args);
++    buffer[sizeof(buffer) - 1] = '\0';
++
++    EnterCriticalSection(&g_callback_lock);
++    GdLogCallback cb = g_log_callback;
++    LeaveCriticalSection(&g_callback_lock);
++
++    if (cb) {
++        cb(buffer);
++    } else {
++        fputs(buffer, stdout);
++    }
++}
++
++static void report_status(int isRunning, int lastErrorCode) {
++    EnterCriticalSection(&g_callback_lock);
++    GdStatusCallback cb = g_status_callback;
++    LeaveCriticalSection(&g_callback_lock);
++
++    if (cb) {
++        cb(isRunning, lastErrorCode);
++    }
++}
++
++static void free_argv(int argc, char **argv) {
++    if (!argv) return;
++    for (int i = 0; i < argc; i++) {
++        free(argv[i]);
++    }
++    free(argv);
++}
++
++/*
++ * Runs entirely on its own thread so goodbyedpi_start() can return
++ * immediately (mirrors service.c's proven "SCM thread calls main()"
++ * shape). The mutex is acquired AND released on this same thread only -
++ * Win32 mutexes are thread-owned, so goodbyedpi_start()/goodbyedpi_stop()
++ * (which may run on different managed threads via P/Invoke) never touch
++ * it directly.
++ */
++static DWORD WINAPI worker_thread_proc(LPVOID param) {
++    (void)param;
++
++    if (WaitForSingleObject(g_run_mutex, 0) != WAIT_OBJECT_0) {
++        gd_log("[Sealed] GoodbyeDPI is already running elsewhere (GUI or service).\n");
++        free_argv(g_argc, g_argv);
++        g_argc = 0;
++        g_argv = NULL;
++        report_status(0, ERROR_ALREADY_RUNNING_ELSEWHERE);
++        return 0;
++    }
++
++    InterlockedExchange(&g_is_running, 1);
++    exiting = 0;
++    report_status(1, 0);
++
++    if (setjmp(gd_recovery_point) != 0) {
++        gd_log("[Sealed] GoodbyeDPI stopped with error code %d.\n", gd_last_exit_code);
++    } else {
++        goodbyedpi_main(g_argc, g_argv);
++    }
++
++    free_argv(g_argc, g_argv);
++    g_argc = 0;
++    g_argv = NULL;
++
++    InterlockedExchange(&g_is_running, 0);
++    ReleaseMutex(g_run_mutex);
++    report_status(0, 0);
++    return 0;
++}
++
++void goodbyedpi_set_log_callback(GdLogCallback cb) {
++    EnterCriticalSection(&g_callback_lock);
++    g_log_callback = cb;
++    LeaveCriticalSection(&g_callback_lock);
++}
++
++void goodbyedpi_set_status_callback(GdStatusCallback cb) {
++    EnterCriticalSection(&g_callback_lock);
++    g_status_callback = cb;
++    LeaveCriticalSection(&g_callback_lock);
++}
++
++int goodbyedpi_start(int argc, char **argv) {
++    /* Reap the previous run's thread handle, if any, before starting a new one. */
++    if (g_worker_thread) {
++        if (WaitForSingleObject(g_worker_thread, 0) != WAIT_OBJECT_0) {
++            report_status(0, ERROR_ALREADY_RUNNING_ELSEWHERE);
++            return ERROR_ALREADY_RUNNING_ELSEWHERE;
++        }
++        CloseHandle(g_worker_thread);
++        g_worker_thread = NULL;
++    }
++
++    if (!g_run_mutex) {
++        g_run_mutex = CreateMutexW(NULL, FALSE, GD_MUTEX_NAME);
++        if (!g_run_mutex) {
++            report_status(0, ERROR_DEFAULT);
++            return ERROR_DEFAULT;
++        }
++    }
++
++    g_argv = calloc((size_t)argc + 1, sizeof(char *));
++    if (!g_argv) {
++        report_status(0, ERROR_DEFAULT);
++        return ERROR_DEFAULT;
++    }
++    g_argc = argc;
++    for (int i = 0; i < argc; i++) {
++        g_argv[i] = strdup(argv[i]);
++    }
++
++    g_worker_thread = CreateThread(NULL, 0, worker_thread_proc, NULL, 0, NULL);
++    if (!g_worker_thread) {
++        free_argv(g_argc, g_argv);
++        g_argc = 0;
++        g_argv = NULL;
++        report_status(0, ERROR_DEFAULT);
++        return ERROR_DEFAULT;
++    }
++
++    return 0;
++}
++
++void goodbyedpi_stop(void) {
++    exiting = 1;
++    deinit_all();
++
++    if (g_worker_thread) {
++        WaitForSingleObject(g_worker_thread, INFINITE);
++        CloseHandle(g_worker_thread);
++        g_worker_thread = NULL;
++    }
++}
++
++int goodbyedpi_is_running(void) {
++    return g_is_running != 0;
++}
+diff --git a/src/dllwrap.h b/src/dllwrap.h
+new file mode 100644
+index 0000000..e807a00
+--- /dev/null
++++ b/src/dllwrap.h
+@@ -0,0 +1,50 @@
++/*
++ * Sealed's in-process library wrapper around GoodbyeDPI.
++ *
++ * Not part of upstream GoodbyeDPI - added by Sealed's build patch
++ * (native/patches/goodbyedpi-0.2.3rc3-sealed-dll.patch in the Sealed repo)
++ * so goodbyedpi.c/dnsredir.c/blackwhitelist.c/ttltrack.c/fakepackets.c can be
++ * built either as the standalone goodbyedpi.exe (GOODBYEDPI_DLL undefined,
++ * behaves exactly like upstream) or as goodbyedpi.dll, loaded in-process by
++ * Sealed.exe or by the Sealed.EngineService.exe service host.
++ */
++#ifndef GOODBYEDPI_DLLWRAP_H
++#define GOODBYEDPI_DLLWRAP_H
++
++#ifndef GOODBYEDPI_DLL
++#error "This patched source tree only builds as goodbyedpi.dll (-DGOODBYEDPI_DLL) - see native/patches/goodbyedpi-0.2.3rc3-sealed-dll.patch in the Sealed repo."
++#endif
++
++#include <setjmp.h>
++
++/* Every former exit()/die() call site in the patched sources now longjmps
++ * back to worker_thread_proc's setjmp() in dllwrap.c instead of tearing down
++ * the whole host process. gd_last_exit_code carries the real code across the
++ * jump (longjmp's own return value can't reliably carry 0). */
++extern jmp_buf gd_recovery_point;
++extern int gd_last_exit_code;
++
++#define gd_longjmp_exit(code) do { gd_last_exit_code = (code); longjmp(gd_recovery_point, 1); } while (0)
++
++/* Every printf/puts call site is mechanically redirected through here so
++ * output reaches the registered log callback instead of a stdout that,
++ * in a GUI/service process, nobody is reading. */
++void gd_log(const char *fmt, ...);
++#define printf(...) gd_log(__VA_ARGS__)
++#define puts(msg) gd_log("%s\n", (msg))
++
++/* uthash.h honors an existing #define of uthash_fatal (see its own
++ * `#ifndef uthash_fatal`) - this makes an OOM inside a static hash table
++ * longjmp out instead of calling exit() and killing the host process. */
++#define uthash_fatal(msg) gd_longjmp_exit(-1)
++
++typedef void (__cdecl *GdLogCallback)(const char *line);
++typedef void (__cdecl *GdStatusCallback)(int isRunning, int lastErrorCode);
++
++__declspec(dllexport) void __cdecl goodbyedpi_set_log_callback(GdLogCallback cb);
++__declspec(dllexport) void __cdecl goodbyedpi_set_status_callback(GdStatusCallback cb);
++__declspec(dllexport) int  __cdecl goodbyedpi_start(int argc, char **argv);
++__declspec(dllexport) void __cdecl goodbyedpi_stop(void);
++__declspec(dllexport) int  __cdecl goodbyedpi_is_running(void);
++
++#endif /* GOODBYEDPI_DLLWRAP_H */
+diff --git a/src/dnsredir.c b/src/dnsredir.c
+index a63e074..eeb173f 100644
+--- a/src/dnsredir.c
++++ b/src/dnsredir.c
+@@ -50,7 +50,7 @@ void flush_dns_cache() {
+     if (dnsapi == NULL)
+     {
+         printf("Can't load dnsapi.dll to flush DNS cache!\n");
+-        exit(EXIT_FAILURE);
++        gd_longjmp_exit(EXIT_FAILURE);
+     }
+ 
+     DnsFlushResolverCache = GetProcAddress(dnsapi, "DnsFlushResolverCache");
+diff --git a/src/goodbyedpi.c b/src/goodbyedpi.c
+index f8a06a1..448cf6d 100644
+--- a/src/goodbyedpi.c
++++ b/src/goodbyedpi.c
+@@ -15,7 +15,6 @@
+ #include "windivert.h"
+ #include "goodbyedpi.h"
+ #include "utils/repl_str.h"
+-#include "service.h"
+ #include "dnsredir.h"
+ #include "ttltrack.h"
+ #include "blackwhitelist.h"
+@@ -26,7 +25,7 @@ WINSOCK_API_LINKAGE INT WSAAPI inet_pton(INT Family, LPCSTR pStringBuf, PVOID pA
+ 
+ #define GOODBYEDPI_VERSION "v0.2.3rc3"
+ 
+-#define die() do { sleep(20); exit(EXIT_FAILURE); } while (0)
++#define die() gd_longjmp_exit(EXIT_FAILURE)
+ 
+ #define MAX_FILTERS 4
+ 
+@@ -135,21 +134,9 @@ WINSOCK_API_LINKAGE INT WSAAPI inet_pton(INT Family, LPCSTR pStringBuf, PVOID pA
+              ttl_of_fake_packet, do_wrong_chksum, do_wrong_seq); \
+ } while (0)
+ 
+-enum ERROR_CODE{
+-    ERROR_DEFAULT = 1,
+-    ERROR_PORT_BOUNDS,
+-    ERROR_DNS_V4_ADDR,
+-    ERROR_DNS_V6_ADDR,
+-    ERROR_DNS_V4_PORT,
+-    ERROR_DNS_V6_PORT,
+-    ERROR_BLACKLIST_LOAD,
+-    ERROR_AUTOTTL,
+-    ERROR_ATOUSI,
+-    ERROR_AUTOB
+-};
++/* enum ERROR_CODE moved to goodbyedpi.h so dllwrap.c can see it too. */
+ 
+-static int running_from_service = 0;
+-static int exiting = 0;
++int exiting = 0;
+ static HANDLE filters[MAX_FILTERS];
+ static int filter_num = 0;
+ static const char http10_redirect_302[] = "HTTP/1.0 302 ";
+@@ -287,7 +274,7 @@ unsigned short int atousi(const char *str, const char *msg) {
+ 
+     if(res > limitValue) {
+         puts(msg);
+-        exit(ERROR_ATOUSI);
++        gd_longjmp_exit(ERROR_ATOUSI);
+     }
+     return (unsigned short int)res;
+ }
+@@ -300,7 +287,7 @@ BYTE atoub(const char *str, const char *msg) {
+ 
+     if(res > limitValue) {
+         puts(msg);
+-        exit(ERROR_AUTOB);
++        gd_longjmp_exit(ERROR_AUTOB);
+     }
+     return (BYTE)res;
+ }
+@@ -365,9 +352,14 @@ void deinit_all() {
+ }
+ 
+ static void sigint_handler(int sig __attribute__((unused))) {
++    /* Windows delivers SIGINT to signal()-installed handlers on a separate
++     * OS-spawned thread, so longjmp()ing from here back to the worker
++     * thread's setjmp() (see dllwrap.c) would be undefined behavior.
++     * deinit_all() alone is sufficient: it unblocks the pending
++     * WinDivertRecv() in goodbyedpi_main()'s loop on its own thread, which
++     * then returns normally - the same mechanism goodbyedpi_stop() uses. */
+     exiting = 1;
+     deinit_all();
+-    exit(EXIT_SUCCESS);
+ }
+ 
+ static void mix_case(char *pktdata, unsigned int pktlen) {
+@@ -576,7 +568,7 @@ static void send_native_fragment(HANDLE w_filter, WINDIVERT_ADDRESS addr,
+     //printf("Sent native fragment of %d size (step%d)\n", packetLen, step);
+ }
+ 
+-int main(int argc, char *argv[]) {
++int goodbyedpi_main(int argc, char *argv[]) {
+     static enum packet_type_e {
+         unknown,
+         ipv4_tcp, ipv4_tcp_data, ipv4_udp_data,
+@@ -643,23 +635,14 @@ int main(int argc, char *argv[]) {
+     SetDllDirectory("");
+     SetSearchPathMode(BASE_SEARCH_PATH_ENABLE_SAFE_SEARCHMODE | BASE_SEARCH_PATH_PERMANENT);
+ 
+-    if (!running_from_service) {
+-        running_from_service = 1;
+-        if (service_register(argc, argv)) {
+-            /* We've been called as a service. Register service
+-             * and exit this thread. main() would be called from
+-             * service.c next time.
+-             *
+-             * Note that if service_register() succeedes it does
+-             * not return until the service is stopped.
+-             * That is why we should set running_from_service
+-             * before calling service_register and unset it
+-             * afterwards.
+-             */
+-            return 0;
+-        }
+-        running_from_service = 0;
+-    }
++    /* Unlike upstream, SCM dispatch is never initiated from here: in the DLL
++     * build, goodbyedpi_main() only ever runs on a worker thread inside a
++     * host process (Sealed.exe or Sealed.EngineService.exe) that was not
++     * itself launched by the SCM as this program's entry point, so calling
++     * StartServiceCtrlDispatcher() here would be meaningless. The service
++     * host shim (native/service-host in the Sealed repo) does its own SCM
++     * registration, then calls goodbyedpi_start(). service.c/service.h are
++     * not part of the DLL build. */
+ 
+     if (filter_string == NULL)
+         filter_string = strdup(FILTER_STRING_TEMPLATE);
+@@ -786,7 +769,7 @@ int main(int argc, char *argv[]) {
+                 i = atoi(optarg);
+                 if (i <= 0 || i > 65535) {
+                     printf("Port parameter error!\n");
+-                    exit(ERROR_PORT_BOUNDS);
++                    gd_longjmp_exit(ERROR_PORT_BOUNDS);
+                 }
+                 if (i != 80 && i != 443)
+                     add_filter_str(IPPROTO_TCP, i);
+@@ -805,14 +788,14 @@ int main(int argc, char *argv[]) {
+                     do_dnsv4_redirect = 1;
+                     if (inet_pton(AF_INET, optarg, &dnsv4_addr) != 1) {
+                         puts("DNS address parameter error!");
+-                        exit(ERROR_DNS_V4_ADDR);
++                        gd_longjmp_exit(ERROR_DNS_V4_ADDR);
+                     }
+                     add_filter_str(IPPROTO_UDP, 53);
+                     flush_dns_cache();
+                     break;
+                 }
+                 puts("DNS address parameter error!");
+-                exit(ERROR_DNS_V4_ADDR);
++                gd_longjmp_exit(ERROR_DNS_V4_ADDR);
+                 break;
+             case '!': // --dnsv6-addr
+                 if ((inet_pton(AF_INET6, optarg, dns_temp_addr.s6_addr) == 1) &&
+@@ -821,21 +804,21 @@ int main(int argc, char *argv[]) {
+                     do_dnsv6_redirect = 1;
+                     if (inet_pton(AF_INET6, optarg, dnsv6_addr.s6_addr) != 1) {
+                         puts("DNS address parameter error!");
+-                        exit(ERROR_DNS_V6_ADDR);
++                        gd_longjmp_exit(ERROR_DNS_V6_ADDR);
+                     }
+                     add_filter_str(IPPROTO_UDP, 53);
+                     flush_dns_cache();
+                     break;
+                 }
+                 puts("DNS address parameter error!");
+-                exit(ERROR_DNS_V6_ADDR);
++                gd_longjmp_exit(ERROR_DNS_V6_ADDR);
+                 break;
+             case 'g': // --dns-port
+                 if (!do_dnsv4_redirect) {
+                     puts("--dns-port should be used with --dns-addr!\n"
+                         "Make sure you use --dns-addr and pass it before "
+                         "--dns-port");
+-                    exit(ERROR_DNS_V4_PORT);
++                    gd_longjmp_exit(ERROR_DNS_V4_PORT);
+                 }
+                 dnsv4_port = atousi(optarg, "DNS port parameter error!");
+                 if (dnsv4_port != 53) {
+@@ -848,7 +831,7 @@ int main(int argc, char *argv[]) {
+                     puts("--dnsv6-port should be used with --dnsv6-addr!\n"
+                         "Make sure you use --dnsv6-addr and pass it before "
+                         "--dnsv6-port");
+-                    exit(ERROR_DNS_V6_PORT);
++                    gd_longjmp_exit(ERROR_DNS_V6_PORT);
+                 }
+                 dnsv6_port = atousi(optarg, "DNS port parameter error!");
+                 if (dnsv6_port != 53) {
+@@ -864,7 +847,7 @@ int main(int argc, char *argv[]) {
+                 do_blacklist = 1;
+                 if (!blackwhitelist_load_list(optarg)) {
+                     printf("Can't load blacklist from file!\n");
+-                    exit(ERROR_BLACKLIST_LOAD);
++                    gd_longjmp_exit(ERROR_BLACKLIST_LOAD);
+                 }
+                 break;
+             case ']': // --allow-no-sni
+@@ -898,13 +881,13 @@ int main(int argc, char *argv[]) {
+                         autottl_current = strtok(NULL, "-");
+                         if (!autottl_current) {
+                             puts("Set Auto TTL parameter error!");
+-                            exit(ERROR_AUTOTTL);
++                            gd_longjmp_exit(ERROR_AUTOTTL);
+                         }
+                         auto_ttl_2 = atoub(autottl_current, "Set Auto TTL parameter error!");
+                         autottl_current = strtok(NULL, "-");
+                         if (!autottl_current) {
+                             puts("Set Auto TTL parameter error!");
+-                            exit(ERROR_AUTOTTL);
++                            gd_longjmp_exit(ERROR_AUTOTTL);
+                         }
+                         auto_ttl_max = atoub(autottl_current, "Set Auto TTL parameter error!");
+                     }
+@@ -1037,7 +1020,7 @@ int main(int argc, char *argv[]) {
+                 " -9          -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q (this is the default)\n\n"
+                 "Note: combination of --wrong-seq and --wrong-chksum generates two different fake packets.\n"
+                 );
+-                exit(ERROR_DEFAULT);
++                gd_longjmp_exit(ERROR_DEFAULT);
+         }
+     }
+ 
+@@ -1157,7 +1140,10 @@ int main(int argc, char *argv[]) {
+     }
+     if (debug_exit) {
+         printf("Debug Exit\n");
+-        exit(EXIT_SUCCESS);
++        /* Unlike upstream's exit(), longjmp() won't let the OS close these
++         * filter handles for us - close them explicitly before jumping out. */
++        deinit_all();
++        gd_longjmp_exit(EXIT_SUCCESS);
+     }
+     printf("Filter activated, GoodbyeDPI is now running!\n");
+     signal(SIGINT, sigint_handler);
+@@ -1550,4 +1536,8 @@ int main(int argc, char *argv[]) {
+             break;
+         }
+     }
++
++    /* Falling off the end of a renamed (no longer real) main() with no
++     * explicit return is undefined behavior, unlike falling off real main(). */
++    return 0;
+ }
+diff --git a/src/goodbyedpi.h b/src/goodbyedpi.h
+index 5dd3d47..15bb668 100644
+--- a/src/goodbyedpi.h
++++ b/src/goodbyedpi.h
+@@ -1,11 +1,28 @@
+ #define HOST_MAXLEN 253
+ #define MAX_PACKET_SIZE 9016
+ 
++enum ERROR_CODE{
++    ERROR_DEFAULT = 1,
++    ERROR_PORT_BOUNDS,
++    ERROR_DNS_V4_ADDR,
++    ERROR_DNS_V6_ADDR,
++    ERROR_DNS_V4_PORT,
++    ERROR_DNS_V6_PORT,
++    ERROR_BLACKLIST_LOAD,
++    ERROR_AUTOTTL,
++    ERROR_ATOUSI,
++    ERROR_AUTOB,
++    ERROR_ALREADY_RUNNING_ELSEWHERE
++};
++
++int goodbyedpi_main(int argc, char *argv[]);
++void deinit_all();
++extern int exiting;
++
++#include "dllwrap.h"
++
+ #ifndef DEBUG
+ #define debug(...) do {} while (0)
+ #else
+ #define debug(...) printf(__VA_ARGS__)
+ #endif
+-
+-int main(int argc, char *argv[]);
+-void deinit_all();

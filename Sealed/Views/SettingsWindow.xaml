@@ -33,11 +33,8 @@
         </Grid.RowDefinitions>
 
         <!-- ═══════════════════ TITLE BAR ═══════════════════ -->
-        <ui:TitleBar Grid.Row="0" Title="{loc:Loc TitleBar_Main}">
-            <ui:TitleBar.Icon>
-                <ui:SymbolIcon Symbol="ShieldCheckmark24" Foreground="{StaticResource AccentBrush}"/>
-            </ui:TitleBar.Icon>
-        </ui:TitleBar>
+        <ui:TitleBar Grid.Row="0" Title="{loc:Loc TitleBar_Main}"
+                     Icon="{ui:ImageIcon 'pack://application:,,,/Assets/app_icon.png'}"/>
 
         <!-- ═══════════════════ HERO STATUS & TOGGLE ═══════════════════ -->
         <Border Grid.Row="1" Margin="16,4,16,10" Padding="16" CornerRadius="8"
@@ -421,30 +418,63 @@
                 </Grid>
             </TabItem>
 
+            <!-- ════ TAB 6: ABOUT ════ -->
+            <TabItem Header="{loc:Loc Tab_About}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,12,0,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource SectionCard}">
+                            <StackPanel HorizontalAlignment="Center" Margin="0,8,0,8">
+                                <Image Source="pack://application:,,,/Assets/app_icon.png" Width="48" Height="48" Margin="0,0,0,12"/>
+                                <TextBlock Text="Sealed" Style="{StaticResource HeadingMedium}" FontSize="20" HorizontalAlignment="Center"/>
+                                <TextBlock Text="v1.0.0" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                <TextBlock Text="{loc:Loc About_Description}" Style="{StaticResource TextCaption}"
+                                           TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SectionCard}">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Loc About_CreditsHeader}" Style="{StaticResource HeadingMedium}" Margin="0,0,0,4"/>
+                                <TextBlock Text="{loc:Loc About_CreditsDesc}" Style="{StaticResource TextCaption}"
+                                           TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+                                <TextBlock Style="{StaticResource TextBody}" FontWeight="SemiBold" Margin="0,0,0,4">
+                                    <Hyperlink NavigateUri="https://github.com/ValdikSS/GoodbyeDPI" RequestNavigate="Hyperlink_RequestNavigate">
+                                        ValdikSS/GoodbyeDPI
+                                    </Hyperlink>
+                                </TextBlock>
+                                <TextBlock Text="{loc:Loc About_GoodbyeDpiCredit}" Style="{StaticResource TextCaption}"
+                                           TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+                                <TextBlock Style="{StaticResource TextBody}" FontWeight="SemiBold" Margin="0,0,0,4">
+                                    <Hyperlink NavigateUri="https://github.com/cagritaskn/GoodbyeDPI-Turkey" RequestNavigate="Hyperlink_RequestNavigate">
+                                        cagritaskn/GoodbyeDPI-Turkey
+                                    </Hyperlink>
+                                </TextBlock>
+                                <TextBlock Text="{loc:Loc About_GoodbyeDpiTurkeyCredit}" Style="{StaticResource TextCaption}"
+                                           TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+                                <TextBlock Style="{StaticResource TextBody}" FontWeight="SemiBold" Margin="0,0,0,4">
+                                    <Hyperlink NavigateUri="https://github.com/basil00/WinDivert" RequestNavigate="Hyperlink_RequestNavigate">
+                                        basil00/WinDivert
+                                    </Hyperlink>
+                                </TextBlock>
+                                <TextBlock Text="{loc:Loc About_WinDivertCredit}" Style="{StaticResource TextCaption}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
         </TabControl>
 
-        <!-- ═══════════════════ NOTIFICATION BAR / FOOTER ═══════════════════ -->
+        <!-- ═══════════════════ NOTIFICATION BAR ═══════════════════ -->
         <Border Grid.Row="3" Padding="16,10" Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
-                BorderThickness="0,1,0,0">
-            <Grid>
-                <!-- Floating notification message if active -->
-                <TextBlock Text="{Binding NotificationText}" Style="{StaticResource TextCaption}" Foreground="{StaticResource AccentBrush}"
-                           Visibility="{Binding ShowNotification, Converter={StaticResource BoolToVis}}"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-
-                <!-- Standard status footer if no notification -->
-                <Grid Visibility="{Binding ShowNotification, Converter={StaticResource InverseBoolToVis}}">
-                    <TextBlock Style="{StaticResource TextCaption}" VerticalAlignment="Center">
-                        <Hyperlink NavigateUri="https://github.com/ValdikSS/GoodbyeDPI"
-                                   RequestNavigate="Hyperlink_RequestNavigate"
-                                   Foreground="{StaticResource TextMutedBrush}">
-                            ValdikSS/GoodbyeDPI
-                        </Hyperlink>
-                    </TextBlock>
-                    <TextBlock Text="Sealed v1.0.0" Style="{StaticResource TextCaption}"
-                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                </Grid>
-            </Grid>
+                BorderThickness="0,1,0,0"
+                Visibility="{Binding ShowNotification, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding NotificationText}" Style="{StaticResource TextCaption}" Foreground="{StaticResource AccentBrush}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         </Border>
 
     </Grid>

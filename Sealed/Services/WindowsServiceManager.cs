@@ -5,8 +5,8 @@ namespace Sealed.Services;
 
 public class WindowsServiceManager
 {
-    private const string ServiceName = "GoodbyeDPI";
-    private const string ServiceDisplayName = "GoodbyeDPI Turkey";
+    private const string ServiceName = "Sealed.Engine";
+    private const string ServiceDisplayName = "Sealed Engine";
 
     public bool IsServiceInstalled()
     {
@@ -35,18 +35,16 @@ public class WindowsServiceManager
             if (IsServiceInstalled())
                 RemoveService();
 
-            var exePath = Path.Combine(enginePath, "goodbyedpi.exe");
-            if (!File.Exists(exePath))
-            {
-                var x64Path = Path.Combine(enginePath, "x86_64", "goodbyedpi.exe");
-                var x86Path = Path.Combine(enginePath, "x86", "goodbyedpi.exe");
-                if (Environment.Is64BitOperatingSystem && File.Exists(x64Path))
-                    exePath = x64Path;
-                else if (File.Exists(x86Path))
-                    exePath = x86Path;
-                else if (File.Exists(x64Path))
-                    exePath = x64Path;
-            }
+            // sc.exe can only point binPath at an .exe, not a DLL loaded
+            // in-process - Sealed.EngineService.exe is the thin shim that
+            // loads goodbyedpi.dll and drives it via SCM (see
+            // native/service-host in the repo). Sealed itself uses
+            // GoodbyeDpiEngine's in-process goodbyedpi.dll directly.
+            // Checks the launch directory and the install directory before
+            // falling back to enginePath, the configured download
+            // directory - see EnginePathResolver.
+            var exeDir = EnginePathResolver.FindEngineDirectory(enginePath, "Sealed.EngineService.exe") ?? enginePath;
+            var exePath = Path.Combine(exeDir, "Sealed.EngineService.exe");
             var binPath = $"\"{exePath}\" {arguments}";
 
             var result = RunCommand("sc.exe",
