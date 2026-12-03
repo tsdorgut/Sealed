@@ -96,6 +96,11 @@ jobs:
           path: ${{ steps.package.outputs.zip_name }}
 
       - name: Publish engine release
+        # The tag is derived from the GoodbyeDPI submodule commit, which a
+        # patch-only change doesn't move, so a branch run would --clobber the
+        # live engine zip that Sealed's BinaryManager downloads. Branch runs
+        # only upload the build artifact above.
+        if: github.ref == 'refs/heads/master'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
