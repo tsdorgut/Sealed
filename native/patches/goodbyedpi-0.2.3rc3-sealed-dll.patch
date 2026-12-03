@@ -346,7 +346,7 @@ index a63e074..eeb173f 100644
  
      DnsFlushResolverCache = GetProcAddress(dnsapi, "DnsFlushResolverCache");
 diff --git a/src/goodbyedpi.c b/src/goodbyedpi.c
-index f8a06a1..448cf6d 100644
+index f8a06a1..629a557 100644
 --- a/src/goodbyedpi.c
 +++ b/src/goodbyedpi.c
 @@ -15,7 +15,6 @@
@@ -571,7 +571,26 @@ index f8a06a1..448cf6d 100644
      }
      printf("Filter activated, GoodbyeDPI is now running!\n");
      signal(SIGINT, sigint_handler);
-@@ -1550,4 +1536,8 @@ int main(int argc, char *argv[]) {
+@@ -1250,9 +1236,17 @@ int main(int argc, char *argv[]) {
+                     /**
+                      * In case of Window Size fragmentation=2, we'll receive only 2 byte packet.
+                      * But if the packet is more than 2 bytes, check ClientHello byte.
++                     *
++                     * Sealed: the handshake type byte (offset 5, right after the 5-byte
++                     * record header) must be ClientHello (0x01). The record header alone
++                     * also matches a TLS 1.2 client's second flight (ClientKeyExchange,
++                     * 0x10), and sending fakes/fragments mid-handshake there makes every
++                     * full TLS 1.2 handshake get reset.
+                     */
+                     if ((packet_dataLen == 2 && memcmp(packet_data, "\x16\x03", 2) == 0) ||
+-                        (packet_dataLen >= 3 && ( memcmp(packet_data, "\x16\x03\x01", 3) == 0 || memcmp(packet_data, "\x16\x03\x03", 3) == 0 )))
++                        (packet_dataLen >= 6 &&
++                         ( memcmp(packet_data, "\x16\x03\x01", 3) == 0 || memcmp(packet_data, "\x16\x03\x03", 3) == 0 ) &&
++                         ((const unsigned char *)packet_data)[5] == 0x01))
+                     {
+                         if (do_blacklist || do_fragment_by_sni) {
+                             sni_ok = extract_sni(packet_data, packet_dataLen,
+@@ -1550,4 +1544,8 @@ int main(int argc, char *argv[]) {
              break;
          }
      }
